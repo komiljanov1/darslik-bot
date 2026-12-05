@@ -76,9 +76,10 @@ async def payme_webhook(
 
 @router.post("/telegram")
 async def telegram_webhook(request: Request) -> dict[str, bool]:
-    if settings.BOT_WEBHOOK_SECRET:
+    expected_secret = settings.effective_webhook_secret
+    if expected_secret:
         header_secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-        if not hmac.compare_digest(header_secret, settings.BOT_WEBHOOK_SECRET):
+        if not hmac.compare_digest(header_secret, expected_secret):
             raise HTTPException(status_code=403, detail="Noto‘g‘ri webhook tokeni.")
 
     bot = getattr(request.app.state, "bot", None)

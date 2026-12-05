@@ -158,7 +158,8 @@ async def test_cloud_database_url_normalization_and_telegram_webhook_guard(
     assert "sslmode" not in norm_url
     assert args.get("ssl") == "require"
 
-    monkeypatch.setattr(settings, "BOT_WEBHOOK_SECRET", "top_secret_hook")
+    monkeypatch.setattr(settings, "BOT_WEBHOOK_SECRET", "Abc+123/XYZ=")
+    assert settings.effective_webhook_secret.isalnum()
     bad = await api_client.post(
         "/api/v1/webhooks/telegram",
         json={"update_id": 1},

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from functools import lru_cache
 from pathlib import Path
 from typing import List
@@ -41,6 +42,15 @@ class Settings(BaseSettings):
     @property
     def effective_webhook_url(self) -> str:
         return (self.BOT_WEBHOOK_URL or self.RENDER_EXTERNAL_URL).strip().rstrip("/")
+
+    @property
+    def effective_webhook_secret(self) -> str:
+        raw = self.BOT_WEBHOOK_SECRET.strip()
+        if not raw:
+            return ""
+        # SHA-256 hex (0-9, a-f) is 100% compliant with Telegram's [A-Za-z0-9_-] rule
+        # even when Render generateValue produces base64 characters like +, /, or =.
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     # Premium Pricing
     PREMIUM_PRICE_UZS: int = 60_000

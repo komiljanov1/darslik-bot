@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 
 async def _ensure_webhook_with_retry(
-    bot: Bot, webhook_url: str, allowed_updates: list[str]
+    application: FastAPI, bot: Bot, webhook_url: str, allowed_updates: list[str]
 ) -> None:
     delays = [0, 3, 6, 12, 20]
     for attempt, delay in enumerate(delays, start=1):
@@ -33,14 +33,18 @@ async def _ensure_webhook_with_retry(
         try:
             await bot.set_webhook(
                 url=webhook_url,
-                secret_token=settings.BOT_WEBHOOK_SECRET or None,
+                secret_token=settings.effective_webhook_secret or None,
                 allowed_updates=allowed_updates,
             )
+            application.state.webhook_registered = True
+            application.state.webhook_error = None
             logger.info("Telegram bot webhook ulandi (urinish %s): %s", attempt, webhook_url)
             return
         except asyncio.CancelledError:
             raise
         except Exception as exc:
+            application.state.webhook_registered = False
+            application.state.webhook_error = type(exc).__name__
             logger.warning(
                 "Webhook ulashda xato (urinish %s/%s): %s", attempt, len(delays), exc
             )
@@ -65,6 +69,8 @@ async def lifespan(application: FastAPI):
     has_valid_token = bool(token) and "YOUR_TELEGRAM_BOT_TOKEN" not in token
     application.state.bot_configured = has_valid_token
     application.state.bot_mode = "disabled"
+    application.state.webhook_registered = False
+    application.state.webhook_error = None
 
     if has_valid_token and (settings.RUN_BOT_IN_API or settings.effective_webhook_url):
         bot = Bot(
@@ -81,7 +87,7 @@ async def lifespan(application: FastAPI):
             webhook_url = settings.effective_webhook_url + "/api/v1/webhooks/telegram"
             webhook_task = asyncio.create_task(
                 _ensure_webhook_with_retry(
-                    bot, webhook_url, dp.resolve_used_update_types()
+                    application, bot, webhook_url, dp.resolve_used_update_types()
                 )
             )
         else:
@@ -142,6 +148,8 @@ async def health_check(request: Request) -> dict:
         "bot_configured": getattr(request.app.state, "bot_configured", False),
         "bot_mode": getattr(request.app.state, "bot_mode", "disabled"),
         "webhook_url_set": bool(settings.effective_webhook_url),
+        "webhook_registered": getattr(request.app.state, "webhook_registered", False),
+        "webhook_error": getattr(request.app.state, "webhook_error", None),
     }
 
 
