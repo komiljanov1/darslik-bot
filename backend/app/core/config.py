@@ -96,7 +96,11 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> List[str]:
-        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        return [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def clean_bot_token(self) -> str:
+        return self.BOT_TOKEN.strip()
 
     @property
     def is_click_configured(self) -> bool:
